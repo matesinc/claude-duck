@@ -20,7 +20,6 @@ final class LevelTap {
   private var aggID = AudioObjectID(kAudioObjectUnknown)
   private var procID: AudioDeviceIOProcID?
   private let lastLoud = OSAllocatedUnfairLock(initialState: 0.0)
-  let maxPeak = OSAllocatedUnfairLock(initialState: Float(0))
   private(set) var processes: Set<AudioObjectID> = []
   var active: Bool { procID != nil }
 
@@ -44,7 +43,7 @@ final class LevelTap {
     // their low-quality "call" mode (tinny sound). The tap alone is enough to read the level.
     err = AudioHardwareCreateAggregateDevice(dict as CFDictionary, &aggID)
     guard err == noErr else { log("tap: aggregate failed \(err)"); aggID = unknown; stop(); return false }
-    let lock = lastLoud, mp = maxPeak
+    let lock = lastLoud
     err = AudioDeviceCreateIOProcIDWithBlock(&procID, aggID, nil) { _, inData, _, _, _ in
       var peak: Float = 0
       for b in UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: inData)) {
@@ -52,7 +51,7 @@ final class LevelTap {
         let f = p.assumingMemoryBound(to: Float.self)
         for i in 0..<(Int(b.mDataByteSize) / 4) { let v = abs(f[i]); if v > peak { peak = v } }
       }
-      let pk = peak; mp.withLock { $0 = max($0, pk) }
+      let pk = peak
       if pk > loudThreshold { let t = CFAbsoluteTimeGetCurrent(); lock.withLock { $0 = t } }
     }
     guard err == noErr, let procID else { log("tap: ioproc failed \(err)"); stop(); return false }
