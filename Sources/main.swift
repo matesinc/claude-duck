@@ -59,11 +59,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     menu.addItem(title)
     menu.addItem(.separator())
 
-    let header = NSMenuItem(title: "When Claude talks or listens", action: nil, keyEquivalent: "")
+    let header = NSMenuItem(title: "While Claude talks or listens", action: nil, keyEquivalent: "")
     header.isEnabled = false
     menu.addItem(header)
     menu.addItem(item("Pause Spotify", #selector(choosePause), on: ducker.mode == .pause))
-    menu.addItem(item("Lower Spotify to \(Ducker.lowVolume) %", #selector(chooseLower), on: ducker.mode == .lower))
+    // The level is a submenu: no window to build, one click to change.
+    let lower = NSMenuItem(title: "Lower Spotify to \(ducker.level) %", action: nil, keyEquivalent: "")
+    lower.state = ducker.mode == .lower ? .on : .off
+    let levels = NSMenu()
+    for l in Ducker.levels {
+      let i = item(l == 100 ? "100 % (keep it as it is)" : "\(l) %", #selector(chooseLevel(_:)), on: ducker.mode == .lower && ducker.level == l)
+      i.tag = l
+      levels.addItem(i)
+    }
+    lower.submenu = levels
+    menu.addItem(lower)
     menu.addItem(.separator())
 
     menu.addItem(item("On", #selector(toggleEnabled), on: ducker.enabled))
@@ -86,7 +96,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   @objc private func choosePause() { ducker.mode = .pause; refreshIcon(); log("mode pause") }
-  @objc private func chooseLower() { ducker.mode = .lower; refreshIcon(); log("mode lower") }
+  @objc private func chooseLevel(_ sender: NSMenuItem) {
+    ducker.level = sender.tag; ducker.mode = .lower; refreshIcon(); log("mode lower, \(sender.tag) %")
+  }
   @objc private func toggleEnabled() { ducker.enabled.toggle(); refreshIcon(); log("enabled \(ducker.enabled)") }
   @objc private func toggleLogin() {
     do {

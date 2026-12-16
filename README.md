@@ -1,7 +1,7 @@
 # Claude Duck
 
 A small MATES menu bar app for the Mac. When the Claude desktop app reads a message aloud, or listens
-while you dictate, Claude Duck pauses Spotify (or lowers it to 20 %, your choice in the menu). When Claude
+while you dictate, Claude Duck pauses Spotify, or lowers it to 10 to 100 % of its volume (your choice in the menu). When Claude
 is done, Spotify comes back as it was.
 
 ## Install
@@ -14,7 +14,8 @@ It opens at login (switch it off in its menu).
 
 ## The menu
 
-- **Pause Spotify** or **Lower Spotify to 20 %**: what happens while Claude talks or listens.
+- **Pause Spotify** or **Lower Spotify to …**: what happens while Claude talks or listens. The level is a percentage of
+  Spotify's own volume, from 10 % to 100 % (100 % leaves it as it is).
 - **On**: switch it off for a while without quitting.
 - **Open at login**, **Check for updates**, **Show log**, **Quit**.
 

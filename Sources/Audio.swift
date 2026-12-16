@@ -62,7 +62,12 @@ enum Spotify {
 enum DuckMode: String { case pause, lower }
 
 final class Ducker {
-  static let lowVolume = 20
+  /// How loud Spotify stays while Claude talks, in percent of its own volume (100 = unchanged).
+  static let levels = Array(stride(from: 10, through: 100, by: 10))
+  var level: Int {
+    get { let v = UserDefaults.standard.integer(forKey: "level"); return Ducker.levels.contains(v) ? v : 20 }
+    set { restore(); UserDefaults.standard.set(newValue, forKey: "level") }
+  }
 
   var mode: DuckMode {
     get { DuckMode(rawValue: UserDefaults.standard.string(forKey: "mode") ?? "") ?? .pause }
@@ -76,7 +81,7 @@ final class Ducker {
   var onChange: (Bool) -> Void = { _ in }
   var isDucking: Bool { action != nil }
 
-  private enum Action { case paused, lowered(from: Int) }
+  private enum Action { case paused, lowered(from: Int, to: Int) }
   private var action: Action? { didSet { if (oldValue == nil) != (action == nil) { onChange(action != nil) } } }
   private var watched = Set<AudioObjectID>()
   private var seen = Set<AudioObjectID>()
@@ -179,9 +184,11 @@ final class Ducker {
       guard Spotify.state == "playing" else { return }
       Spotify.run("pause"); action = .paused; log("pause Spotify")
     case .lower:
-      guard let v = Spotify.volume, v > Ducker.lowVolume else { return }
+      guard let v = Spotify.volume else { return }
       let original = (v == lastReadBack ? lastIntended : nil) ?? v
-      Spotify.setVolume(Ducker.lowVolume); action = .lowered(from: original); log("lower Spotify \(v) -> \(Ducker.lowVolume)")
+      let target = Int((Double(original) * Double(level) / 100).rounded())
+      guard target < v else { return }   // 100 %: leave it as it is
+      Spotify.setVolume(target); action = .lowered(from: original, to: target); log("lower Spotify \(v) -> \(target) (\(level) %)")
     }
   }
 
@@ -195,8 +202,8 @@ final class Ducker {
     case .paused:
       guard Spotify.state == "paused" else { log("resume skipped: Spotify changed by hand"); return }
       Spotify.run("play"); log("resume Spotify")
-    case .lowered(let original):
-      guard let cur = Spotify.volume, abs(cur - Ducker.lowVolume) <= 2 else { log("restore skipped: volume changed by hand"); return }
+    case .lowered(let original, let target):
+      guard let cur = Spotify.volume, abs(cur - target) <= 2 else { log("restore skipped: volume changed by hand"); return }
       Spotify.setVolume(original); lastIntended = original; lastReadBack = Spotify.volume
       log("restore Spotify volume \(cur) -> \(original)")
     }
